@@ -4,6 +4,74 @@ import {
 } from "../validation/Validators/constants";
 import { sf } from "./strings";
 
+type FormatPart = string | number;
+interface CachedDateFormat {
+  parser?: RegExp;
+  parts?: FormatPart[] | null;
+  descriptor?: PropertyDescriptor;
+}
+
+// FIFO eviction bounds application-supplied formats without adding work to hits.
+// Parsers, formatters and bound methods are initialized independently: a format
+// that is not a valid regular expression can still be used for formatting.
+const dateFormats = new Map<string, CachedDateFormat>();
+const maxCachedDateFormats = 256;
+
+function cachedDateFormat(format: string): CachedDateFormat {
+  let cached = dateFormats.get(format);
+  if (!cached) {
+    if (dateFormats.size >= maxCachedDateFormats) {
+      const oldest = dateFormats.keys().next().value;
+      if (oldest !== undefined) dateFormats.delete(oldest);
+    }
+    cached = {};
+    dateFormats.set(format, cached);
+  }
+  return cached;
+}
+
+// Preserve the original first-occurrence, sequential replacement semantics.
+// Named days and AM/PM can introduce new month tokens, so those formats retain
+// the legacy replacement path rather than changing their existing output.
+function compileDateFormatter(format: string): FormatPart[] | null {
+  if (typeof format !== "string" || /EEE|aaa|MMM/.test(format)) return null;
+  const parts: FormatPart[] = [format];
+  const tokens = [
+    "hh",
+    "h",
+    "HH",
+    "H",
+    "mm",
+    "m",
+    "ss",
+    "s",
+    "S",
+    "dd",
+    "d",
+    "yyyy",
+    "yy",
+    "MM",
+    "M",
+  ];
+  tokens.forEach((token, value) => {
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (typeof part !== "string") continue;
+      const offset = part.indexOf(token);
+      if (offset < 0) continue;
+      parts.splice(
+        i,
+        1,
+        part.slice(0, offset),
+        value,
+        part.slice(offset + token.length)
+      );
+      break;
+    }
+  });
+  return parts.filter((part) => part !== "");
+}
+
 /**
  * @summary Reverses the process from {@link formatDate}
  *
@@ -16,6 +84,42 @@ import { sf } from "./strings";
  * @category Model
  */
 export function dateFromFormat(date: string, format: string) {
+  const cached = cachedDateFormat(format);
+  const regexp = cached.parser ?? (cached.parser = compileDateParser(format));
+  regexp.lastIndex = 0;
+  const match = regexp.exec(date);
+  regexp.lastIndex = 0;
+
+  if (!match || !match.groups) return new Date(date);
+
+  const safeParseInt = function (n?: string) {
+    if (!n) return 0;
+    const result = parseInt(n);
+    return isNaN(result) ? 0 : result;
+  };
+  const year = safeParseInt(match.groups.year);
+  const day = safeParseInt(match.groups.day);
+  const amPm = match.groups.ampm;
+  let hour = safeParseInt(match.groups.hour);
+  if (amPm) hour = amPm === "PM" ? hour + 12 : hour;
+  const minutes = safeParseInt(match.groups.minutes);
+  const seconds = safeParseInt(match.groups.seconds);
+  const ms = safeParseInt(match.groups.milis);
+  const monthName = match.groups.monthname;
+  const monthNameSmall = match.groups.monthnamesmall;
+  let month: number | string = match.groups.month as string;
+  if (monthName) month = MONTH_NAMES.indexOf(monthName);
+  else if (monthNameSmall) {
+    const m = MONTH_NAMES.find((m) =>
+      m.toLowerCase().startsWith(monthNameSmall.toLowerCase())
+    );
+    if (!m) return new Date(date);
+    month = MONTH_NAMES.indexOf(m);
+  } else month = safeParseInt(`${month}`);
+  return new Date(year, month - 1, day, hour, minutes, seconds, ms);
+}
+
+function compileDateParser(format: string): RegExp {
   let formatRegexp: string = format;
 
   // Hour
@@ -74,92 +178,57 @@ export function dateFromFormat(date: string, format: string) {
     .replace("S", "(?<milis>\\d{1,3})")
     .replace("aaa", "(?<ampm>\\w{2})");
 
-  const regexp = new RegExp(formatRegexp, "g");
-
-  const match: {
-    groups: {
-      year?: string;
-      day?: string;
-      ampm?: string;
-      hour?: string;
-      minutes?: string;
-      seconds?: string;
-      milis?: string;
-      monthname?: string;
-      monthnamesmall?: string;
-      month?: string;
-    };
-  } = regexp.exec(date) as any;
-
-  if (!match || !match.groups) return new Date(date);
-
-  const safeParseInt = function (n?: string) {
-    if (!n) return 0;
-    const result = parseInt(n);
-
-    return isNaN(result) ? 0 : result;
-  };
-
-  const year = safeParseInt(match.groups.year);
-  const day = safeParseInt(match.groups.day);
-
-  const amPm = match.groups.ampm;
-  let hour = safeParseInt(match.groups.hour);
-
-  if (amPm) hour = amPm === "PM" ? hour + 12 : hour;
-
-  const minutes = safeParseInt(match.groups.minutes);
-  const seconds = safeParseInt(match.groups.seconds);
-  const ms = safeParseInt(match.groups.milis);
-
-  const monthName = match.groups.monthname;
-  const monthNameSmall = match.groups.monthnamesmall;
-  let month: number | string = match.groups.month as string;
-  if (monthName) month = MONTH_NAMES.indexOf(monthName);
-  else if (monthNameSmall) {
-    const m = MONTH_NAMES.find((m) =>
-      m.toLowerCase().startsWith(monthNameSmall.toLowerCase())
-    );
-    if (!m) return new Date(date);
-    month = MONTH_NAMES.indexOf(m);
-  } else month = safeParseInt(`${month}`);
-
-  return new Date(year, month - 1, day, hour, minutes, seconds, ms);
+  // Keep the original flags (including SyntaxError messages); callers reset
+  // lastIndex so repeated and reentrant parses always start at the first match.
+  return new RegExp(formatRegexp, "g");
 }
 
 /**
- * @description Binds a specific date format to a Date object's toString and toISOString methods using a Proxy
- * @summary Wraps a Date object in a Proxy to return a formatted string when toString or toISOString is called.
- * This function uses the Proxy API to intercept method calls and return the date formatted according
- * to the specified format string, while maintaining all other Date functionality.
- * The proxied Date maintains instanceof Date checks and behaves identically to a Date object.
+ * @description Binds a specific format to a Date object's toString and toISOString methods.
+ * @summary Reuses a formatting method per format while retaining independent Date instances and non-enumerable, non-configurable own methods.
  * @param {Date} [date] The Date object to modify
  * @param {string} [format] The format string to use for formatting the date
- * @return {Date|undefined} A proxied Date object or undefined if no date was provided
+ * @return {Date|undefined} The original Date object or undefined if no date was provided
  * @function bindDateToString
  * @memberOf module:decorator-validation
  * @category Model
  */
 export function bindDateToString(date: Date | undefined, format: string) {
   if (!date) return;
-  Object.defineProperty(date, "toISOString", {
-    enumerable: false,
-    configurable: false,
-    value: new Proxy(date.toISOString, {
-      apply(target: any, thisArg: any) {
-        return formatDate(thisArg, format);
-      },
-    }),
-  });
-  Object.defineProperty(date, "toString", {
-    enumerable: false,
-    configurable: false,
-    value: new Proxy(date.toISOString, {
-      apply(target: any, thisArg: any) {
-        return formatDate(thisArg, format);
-      },
-    }),
-  });
+  const cached = cachedDateFormat(format);
+  const descriptor =
+    cached.descriptor ??
+    (cached.descriptor = {
+      enumerable: false,
+      configurable: false,
+      value: {
+        toISOString(this: Date) {
+          return formatDate(this, format);
+        },
+      }.toISOString,
+    });
+  // The previous fresh Proxy also rejected rebinding a read-only own method,
+  // even to the same format. Preserve that behavior with shared functions.
+  const own = Object.getOwnPropertyDescriptor(date, "toISOString");
+  if (
+    own &&
+    !own.configurable &&
+    !own.writable &&
+    own.value === descriptor.value
+  )
+    throw new TypeError("Cannot redefine property: toISOString");
+  if (typeof date.toISOString !== "function")
+    throw new TypeError("Date toISOString must be a function");
+  Object.defineProperty(date, "toISOString", descriptor);
+  const ownString = Object.getOwnPropertyDescriptor(date, "toString");
+  if (
+    ownString &&
+    !ownString.configurable &&
+    !ownString.writable &&
+    ownString.value === descriptor.value
+  )
+    throw new TypeError("Cannot redefine property: toString");
+  Object.defineProperty(date, "toString", descriptor);
   return date;
 }
 
@@ -247,6 +316,34 @@ export function formatDate(date: Date, patternStr: string = "yyyy/MM/dd") {
     MMM: string = MMMM.substr(0, 3),
     yyyy: string = year + "",
     yy: string = yyyy.substr(2, 2);
+  const cached = cachedDateFormat(patternStr);
+  const parts =
+    cached.parts === undefined
+      ? (cached.parts = compileDateFormatter(patternStr))
+      : cached.parts;
+  if (parts) {
+    const values = [
+      hh,
+      h.toString(),
+      HH,
+      hour.toString(),
+      mm,
+      minute.toString(),
+      ss,
+      second.toString(),
+      miliseconds.toString(),
+      dd,
+      day.toString(),
+      yyyy,
+      yy,
+      MM,
+      M.toString(),
+    ];
+    let result = "";
+    for (const part of parts)
+      result += typeof part === "string" ? part : values[part];
+    return result;
+  }
   // checks to see if month name will be used
   patternStr = patternStr
     .replace("hh", hh)

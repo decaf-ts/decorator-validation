@@ -205,15 +205,24 @@ export class ModelRegistryManager<M extends Model<true | false>>
     let descriptor: PropertyDescriptor | undefined;
     for (const prop of props) {
       try {
+        const incoming = (obj as Record<string, any>)[prop];
+        // An explicit `null` is a meaningful value: on update it clears the
+        // property. Only `undefined`/omitted falls back to the current/default
+        // value. Using `??` here would silently turn `null` into `undefined`
+        // and make clearing a property impossible through a constructor.
         (self as Record<string, any>)[prop] =
-          (obj as Record<string, any>)[prop] ??
-          (self as Record<string, any>)[prop] ??
-          undefined;
+          incoming !== undefined
+            ? incoming
+            : ((self as Record<string, any>)[prop] ?? undefined);
       } catch (e: unknown) {
         descriptor = Object.getOwnPropertyDescriptor(proto, prop);
         if (!descriptor || descriptor.writable)
           throw new Error(`Unable to write property ${prop} to model: ${e}`, { cause: e });
       }
+
+      // `typeof null === "object"`: a cleared property must not be mistaken
+      // for a nested model and rebuilt into an empty instance.
+      if ((self as any)[prop] === null) continue;
 
       if (typeof (self as any)[prop] !== "object") continue;
 

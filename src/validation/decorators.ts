@@ -473,38 +473,40 @@ export function date(
       target: Record<string, any>,
       propertyKey?: any
     ): any {
-      const values = new WeakMap();
+      const values = new WeakMap<object, Date | null | undefined>();
+      function getDate(this: object) {
+        return values.get(this);
+      }
+      function setDate(
+        this: object,
+        newValue: string | Date | number | null | undefined
+      ) {
+        // Preserve null for update merges, and retain the old value on errors.
+        if (newValue === null) {
+          values.set(this, null);
+          return;
+        }
+        try {
+          values.set(this, parseDate(format, newValue));
+        } catch (e: any) {
+          console.error(sf("Failed to parse date: {0}", e.message || e));
+        }
+      }
+      const instanceDescriptor: PropertyDescriptor = {
+        enumerable: true,
+        configurable: false,
+        get: getDate,
+        set: setDate,
+      };
       Object.defineProperty(target, propertyKey, {
         configurable: true,
         set(this: any, newValue: string | Date | null) {
           const descriptor = Object.getOwnPropertyDescriptor(this, propertyKey);
           if (!descriptor || descriptor.configurable)
-            Object.defineProperty(this, propertyKey, {
-              enumerable: true,
-              configurable: false,
-              get: () => values.get(this),
-              set: (newValue: string | Date | number | null) => {
-                // null marks the date as cleared: keep it so merges (e.g. updates) clear the field
-                if (newValue === null) {
-                  values.set(this, null);
-                  return;
-                }
-                let val: Date | undefined;
-                try {
-                  val = parseDate(format, newValue);
-                  values.set(this, val);
-                } catch (e: any) {
-                  console.error(
-                    sf("Failed to parse date: {0}", e.message || e)
-                  );
-                }
-              },
-            });
+            Object.defineProperty(this, propertyKey, instanceDescriptor);
           this[propertyKey] = newValue;
         },
-        get() {
-          return values.get(this);
-        },
+        get: getDate,
       });
 
       return innerValidationDecorator(date, key, meta)(target, propertyKey);

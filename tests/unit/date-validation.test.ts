@@ -309,20 +309,22 @@ describe("@date null handling", () => {
     expect(JSON.parse(JSON.stringify(m)).dateProp).toBeNull();
   });
 
-  it("clears to undefined when a model is built from it (like any other field)", () => {
+  it("keeps an explicit null when a model is built from it (so it can clear on update)", () => {
     const cleared = new TestModel({ dateProp: value });
     (cleared as any).dateProp = null;
     const rebuilt = new TestModel(
       Object.assign({}, new TestModel({ dateProp: value }), cleared)
     );
-    expect(rebuilt.dateProp).toBeUndefined();
+    // `null` survives construction; the persistence layer maps a stored NULL
+    // back to `undefined` when reading.
+    expect(rebuilt.dateProp).toBeNull();
   });
 
   it("accepts null on construction without logging a parse error", () => {
     const spy = jest.spyOn(console, "error").mockImplementation(() => {});
     try {
       const m = new TestModel({ dateProp: null } as any);
-      expect(m.dateProp).toBeUndefined();
+      expect(m.dateProp).toBeNull();
       expect(spy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();

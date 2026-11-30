@@ -432,7 +432,7 @@ describe(`E2E Comparison Tests [${TEST_ROOT}]`, () => {
   });
 
   describe("Null and Undefined Handling", () => {
-    it("should treat null and undefined as equivalent for comparison", () => {
+    it("should distinguish null from undefined for comparison", () => {
       @model()
       class NullableModel extends Model {
         @prop()
@@ -446,9 +446,14 @@ describe(`E2E Comparison Tests [${TEST_ROOT}]`, () => {
       const withNull = new NullableModel({ value: null });
       const withUndefined = new NullableModel({ value: undefined });
 
-      // Library treats null and undefined as equivalent
+      // `null` is an explicit value (clear on update); `undefined` means the
+      // property was not provided, so they must compare as different.
       const comparison = withNull.compare(withUndefined);
-      expect(comparison).toBeUndefined();
+      expect(comparison).toBeDefined();
+      expect(comparison?.value).toEqual({
+        current: null,
+        other: undefined,
+      });
     });
 
     it("should detect value vs undefined differences", () => {

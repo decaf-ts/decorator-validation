@@ -1,0 +1,136 @@
+{
+  "date": "2026-11-22T16:22:06.340Z",
+  "scope": "Date parsing/formatting and @date accessor allocation in decorator-validation. No production changes in core or adapters.",
+  "implementation": {
+    "cache": "Bounded FIFO cache of 256 formats; parsers, formatter plans and shared Date methods initialized independently.",
+    "formatter": "Numeric plans preserve sequential first-occurrence replacements. Named weekday/month/AM-PM formats retain the original replacement path.",
+    "parser": "Existing regex grammar and flags retained, with lastIndex reset for each use.",
+    "normalization": "Date -> format -> parse retained, including precision truncation and existing local-time semantics.",
+    "allocation": "Formatting functions/descriptors shared per format; accessors/descriptors shared per decorated property; Date instances and WeakMap instance values remain independent."
+  },
+  "tests": [
+    {
+      "module": "decorator-validation",
+      "version": "1.25.0",
+      "build": "passed",
+      "command": "npm run build; jest --watchman=false --runInBand (all configured tests)",
+      "processExitCode": 0,
+      "suitesPassed": 39,
+      "suitesSkipped": 0,
+      "testsPassed": 465,
+      "testsSkipped": 6,
+      "testsFailed": 0
+    },
+    {
+      "module": "core",
+      "version": "0.37.0",
+      "build": "passed",
+      "command": "npm run build; jest --watchman=false --runInBand (all configured tests)",
+      "processExitCode": 0,
+      "suitesPassed": 119,
+      "suitesSkipped": 1,
+      "testsPassed": 758,
+      "testsSkipped": 3,
+      "testsFailed": 0
+    },
+    {
+      "module": "for-nano",
+      "version": "0.17.0",
+      "build": "passed",
+      "command": "npm run build; jest --watchman=false --runInBand (all configured tests)",
+      "processExitCode": 0,
+      "suitesPassed": 31,
+      "suitesSkipped": 2,
+      "testsPassed": 152,
+      "testsSkipped": 39,
+      "testsFailed": 0
+    },
+    {
+      "module": "for-typeorm",
+      "version": "0.17.0",
+      "build": "passed",
+      "command": "npm run build; jest --watchman=false --runInBand (all configured tests)",
+      "processExitCode": 0,
+      "suitesPassed": 51,
+      "suitesSkipped": 3,
+      "testsPassed": 271,
+      "testsSkipped": 47,
+      "testsFailed": 0
+    }
+  ],
+  "totalPassed": 1646,
+  "totalExistingSkipped": 95,
+  "timezones": [
+    {
+      "timezone": "UTC",
+      "passed": 29,
+      "failed": 0
+    },
+    {
+      "timezone": "Europe/Lisbon",
+      "passed": 29,
+      "failed": 0
+    },
+    {
+      "timezone": "America/New_York",
+      "passed": 29,
+      "failed": 0
+    }
+  ],
+  "lint": {
+    "status": "passed",
+    "scope": "Changed date utilities, decorator implementation, compatibility fixture/tests, benchmark, and three core task test files"
+  },
+  "baselineIssue": {
+    "id": "CORE-TASK-TEST-TEARDOWN",
+    "owner": "core",
+    "status": "resolved",
+    "record": "../../../core/workdocs/issues/date-cache-verification-auto-shutdown.json",
+    "initialEvidence": "All core assertions passed but Jest exited 1 because shutdown promises/logging continued after test completion.",
+    "resolution": "Await engine.stop() in atomic/composite test teardown and cancellation scenario; drain the auto-shutdown loop before releasing the adapter.",
+    "finalVerification": "758 core tests passed; process exit code 0; no late-log errors. Core production source unchanged."
+  },
+  "benchmark": {
+    "file": "date-cache.json",
+    "command": "node --expose-gc tests/benchmark/date-cache.bench.cjs",
+    "kind": "Utility microbenchmark; not end-to-end repository or Redis latency",
+    "comparison": [
+      {
+        "operation": "format numeric",
+        "beforeNsPerOperation": 597.5003000000004,
+        "afterNsPerOperation": 173.4206800000004,
+        "reductionPercent": 70.97563298294574
+      },
+      {
+        "operation": "format named fallback",
+        "beforeNsPerOperation": 689.0290400000004,
+        "afterNsPerOperation": 692.3015800000007,
+        "reductionPercent": -0.474949502854094
+      },
+      {
+        "operation": "parse string",
+        "beforeNsPerOperation": 1657.7932400000009,
+        "afterNsPerOperation": 461.4044400000012,
+        "reductionPercent": 72.16755208870312
+      },
+      {
+        "operation": "normalize and bind Date",
+        "beforeNsPerOperation": 2654.755720000003,
+        "afterNsPerOperation": 1046.2899600000037,
+        "reductionPercent": 60.588089061542625
+      },
+      {
+        "operation": "bind Date methods",
+        "beforeNsPerOperation": 257.95359999999164,
+        "afterNsPerOperation": 241.08009999999922,
+        "reductionPercent": 6.541292697598699
+      }
+    ]
+  },
+  "sourceSha256": {
+    "dates": "535709260d9165140fc33bc60a7439da4446964d61ad1a7d11662cfbb478be06",
+    "decorators": "c2049ccc035b2b593bcbb0e801fe3014aa77f0b172d0a212905769f29ba99d18",
+    "legacyFixture": "70d5195d831321b709e4f77c610f967a1ff693c35c3af6185134046961eacf12"
+  },
+  "commitsCreated": 0
+}

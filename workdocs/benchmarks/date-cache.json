@@ -1,0 +1,448 @@
+{
+  "date": "2026-11-22T16:22:06.286Z",
+  "node": "v24.16.0",
+  "cpu": "Intel(R) Core(TM) i9-14900HX",
+  "timezone": "Europe/Lisbon",
+  "format": "dd-MM-yyyy HH:mm:ss:S",
+  "iterations": 50000,
+  "warmup": 5000,
+  "rounds": 5,
+  "gcBetweenBlocks": true,
+  "reproduction": "npm run build && node --expose-gc tests/benchmark/date-cache.bench.cjs",
+  "reference": "tests/fixtures/dates-legacy.ts",
+  "methodology": "Ordinary Node, compiled CJS utilities, frozen pre-change reference, identical dependencies and inputs; variant order alternates. GC outside each timed block when available. Values checked before timing and checksums compared after each pair. Medians of batch mean ns/operation; no machine-dependent pass thresholds. This is a utility microbenchmark, not repository latency.",
+  "comparison": [
+    {
+      "operation": "format numeric",
+      "beforeNsPerOperation": 597.5003000000004,
+      "afterNsPerOperation": 173.4206800000004,
+      "reductionPercent": 70.97563298294574
+    },
+    {
+      "operation": "format named fallback",
+      "beforeNsPerOperation": 689.0290400000004,
+      "afterNsPerOperation": 692.3015800000007,
+      "reductionPercent": -0.474949502854094
+    },
+    {
+      "operation": "parse string",
+      "beforeNsPerOperation": 1657.7932400000009,
+      "afterNsPerOperation": 461.4044400000012,
+      "reductionPercent": 72.16755208870312
+    },
+    {
+      "operation": "normalize and bind Date",
+      "beforeNsPerOperation": 2654.755720000003,
+      "afterNsPerOperation": 1046.2899600000037,
+      "reductionPercent": 60.588089061542625
+    },
+    {
+      "operation": "bind Date methods",
+      "beforeNsPerOperation": 257.95359999999164,
+      "afterNsPerOperation": 241.08009999999922,
+      "reductionPercent": 6.541292697598699
+    }
+  ],
+  "samples": [
+    {
+      "operation": "format numeric",
+      "variant": "legacy",
+      "round": 0,
+      "elapsedMs": 32.016334,
+      "nsPerOperation": 640.32668,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "optimized",
+      "round": 0,
+      "elapsedMs": 10.904687999999993,
+      "nsPerOperation": 218.09375999999986,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "optimized",
+      "round": 1,
+      "elapsedMs": 8.67103400000002,
+      "nsPerOperation": 173.4206800000004,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "legacy",
+      "round": 1,
+      "elapsedMs": 28.564471999999995,
+      "nsPerOperation": 571.2894399999999,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "legacy",
+      "round": 2,
+      "elapsedMs": 27.92389099999997,
+      "nsPerOperation": 558.4778199999994,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "optimized",
+      "round": 2,
+      "elapsedMs": 8.07852200000002,
+      "nsPerOperation": 161.57044000000042,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "optimized",
+      "round": 3,
+      "elapsedMs": 9.584408999999994,
+      "nsPerOperation": 191.68817999999987,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "legacy",
+      "round": 3,
+      "elapsedMs": 29.87501500000002,
+      "nsPerOperation": 597.5003000000004,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "legacy",
+      "round": 4,
+      "elapsedMs": 30.25428899999997,
+      "nsPerOperation": 605.0857799999994,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format numeric",
+      "variant": "optimized",
+      "round": 4,
+      "elapsedMs": 8.252003000000002,
+      "nsPerOperation": 165.04006000000004,
+      "checksum": 1128460
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "optimized",
+      "round": 0,
+      "elapsedMs": 34.404787,
+      "nsPerOperation": 688.09574,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "legacy",
+      "round": 0,
+      "elapsedMs": 34.67076900000001,
+      "nsPerOperation": 693.4153800000001,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "legacy",
+      "round": 1,
+      "elapsedMs": 32.94607100000002,
+      "nsPerOperation": 658.9214200000004,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "optimized",
+      "round": 1,
+      "elapsedMs": 34.61507900000004,
+      "nsPerOperation": 692.3015800000007,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "optimized",
+      "round": 2,
+      "elapsedMs": 34.768706000000066,
+      "nsPerOperation": 695.3741200000013,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "legacy",
+      "round": 2,
+      "elapsedMs": 34.45145200000002,
+      "nsPerOperation": 689.0290400000004,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "legacy",
+      "round": 3,
+      "elapsedMs": 35.80033700000001,
+      "nsPerOperation": 716.0067400000003,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "optimized",
+      "round": 3,
+      "elapsedMs": 36.270930999999905,
+      "nsPerOperation": 725.4186199999981,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "optimized",
+      "round": 4,
+      "elapsedMs": 33.77535899999998,
+      "nsPerOperation": 675.5071799999996,
+      "checksum": 1926885
+    },
+    {
+      "operation": "format named fallback",
+      "variant": "legacy",
+      "round": 4,
+      "elapsedMs": 33.863104999999905,
+      "nsPerOperation": 677.2620999999981,
+      "checksum": 1926885
+    },
+    {
+      "operation": "parse string",
+      "variant": "legacy",
+      "round": 0,
+      "elapsedMs": 80.30777599999999,
+      "nsPerOperation": 1606.1555199999998,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "optimized",
+      "round": 0,
+      "elapsedMs": 24.329230999999936,
+      "nsPerOperation": 486.5846199999987,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "optimized",
+      "round": 1,
+      "elapsedMs": 22.84438499999999,
+      "nsPerOperation": 456.88769999999977,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "legacy",
+      "round": 1,
+      "elapsedMs": 81.75433900000007,
+      "nsPerOperation": 1635.0867800000015,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "legacy",
+      "round": 2,
+      "elapsedMs": 84.2602730000001,
+      "nsPerOperation": 1685.2054600000022,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "optimized",
+      "round": 2,
+      "elapsedMs": 24.30604900000003,
+      "nsPerOperation": 486.1209800000006,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "optimized",
+      "round": 3,
+      "elapsedMs": 23.070222000000058,
+      "nsPerOperation": 461.4044400000012,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "legacy",
+      "round": 3,
+      "elapsedMs": 82.88966200000004,
+      "nsPerOperation": 1657.7932400000009,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "legacy",
+      "round": 4,
+      "elapsedMs": 83.75232800000003,
+      "nsPerOperation": 1675.0465600000007,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "parse string",
+      "variant": "optimized",
+      "round": 4,
+      "elapsedMs": 21.751175999999987,
+      "nsPerOperation": 435.0235199999997,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "optimized",
+      "round": 0,
+      "elapsedMs": 53.69848000000002,
+      "nsPerOperation": 1073.9696000000004,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "legacy",
+      "round": 0,
+      "elapsedMs": 132.73778600000014,
+      "nsPerOperation": 2654.755720000003,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "legacy",
+      "round": 1,
+      "elapsedMs": 131.16310399999998,
+      "nsPerOperation": 2623.2620799999995,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "optimized",
+      "round": 1,
+      "elapsedMs": 51.538749999999936,
+      "nsPerOperation": 1030.7749999999987,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "optimized",
+      "round": 2,
+      "elapsedMs": 51.78544099999999,
+      "nsPerOperation": 1035.7088199999998,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "legacy",
+      "round": 2,
+      "elapsedMs": 131.93554699999981,
+      "nsPerOperation": 2638.7109399999963,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "legacy",
+      "round": 3,
+      "elapsedMs": 139.9527479999997,
+      "nsPerOperation": 2799.054959999994,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "optimized",
+      "round": 3,
+      "elapsedMs": 52.314498000000185,
+      "nsPerOperation": 1046.2899600000037,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "optimized",
+      "round": 4,
+      "elapsedMs": 52.37086499999987,
+      "nsPerOperation": 1047.4172999999973,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "normalize and bind Date",
+      "variant": "legacy",
+      "round": 4,
+      "elapsedMs": 135.4791580000001,
+      "nsPerOperation": 2709.583160000002,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "legacy",
+      "round": 0,
+      "elapsedMs": 12.18608200000017,
+      "nsPerOperation": 243.7216400000034,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "optimized",
+      "round": 0,
+      "elapsedMs": 11.887914999999794,
+      "nsPerOperation": 237.75829999999587,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "optimized",
+      "round": 1,
+      "elapsedMs": 12.073691000000053,
+      "nsPerOperation": 241.47382000000107,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "legacy",
+      "round": 1,
+      "elapsedMs": 12.897679999999582,
+      "nsPerOperation": 257.95359999999164,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "legacy",
+      "round": 2,
+      "elapsedMs": 12.966725999999653,
+      "nsPerOperation": 259.33451999999306,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "optimized",
+      "round": 2,
+      "elapsedMs": 12.178645999999844,
+      "nsPerOperation": 243.57291999999688,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "optimized",
+      "round": 3,
+      "elapsedMs": 11.951387000000068,
+      "nsPerOperation": 239.02774000000133,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "legacy",
+      "round": 3,
+      "elapsedMs": 12.842795999999908,
+      "nsPerOperation": 256.85591999999815,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "legacy",
+      "round": 4,
+      "elapsedMs": 13.16287999999986,
+      "nsPerOperation": 263.2575999999972,
+      "checksum": 85977500882305580
+    },
+    {
+      "operation": "bind Date methods",
+      "variant": "optimized",
+      "round": 4,
+      "elapsedMs": 12.054004999999961,
+      "nsPerOperation": 241.08009999999922,
+      "checksum": 85977500882305580
+    }
+  ]
+}
