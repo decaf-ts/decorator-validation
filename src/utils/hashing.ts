@@ -52,7 +52,12 @@ export function hashObj(obj: Record<string, any> | any[]): string {
 
   const hashFunction = function (value: any): string | number {
     if (typeof value === "undefined") return "";
-    if (["string", "number", "symbol"].indexOf(typeof value) !== -1)
+    if (value === null) return func("null");
+    if (
+      ["string", "number", "symbol", "boolean", "bigint", "function"].indexOf(
+        typeof value
+      ) !== -1
+    )
       return func(value.toString());
     if (value instanceof Date) return func(value.getTime());
     if (Array.isArray(value)) return value.reduce(hashReducer, undefined);
