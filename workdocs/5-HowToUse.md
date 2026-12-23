@@ -1,26 +1,42 @@
 # How to Use
 
-This guide provides examples of how to use the main features of the `@decaf-ts/decorator-validation` library.
+This guide provides examples of the main features of `@decaf-ts/decorator-validation`.
+
+> Decorator examples require TypeScript `experimentalDecorators` and `emitDecoratorMetadata`, plus `import "reflect-metadata";` in your entry point.
 
 ## Creating a Model
 
-The `@model()` decorator is the entry point for creating a validatable model.
+`@model()` is the entry point for a validatable model. It registers the class in the model registry so `Model.build` and deserialization can rebuild it.
 
 ```typescript
-import { model, Model } from '@decaf-ts/decorator-validation';
+import { model, Model, ModelArg } from "@decaf-ts/decorator-validation";
 
 @model()
 class User extends Model {
-  // ...
+  name!: string;
+  email!: string;
+
+  constructor(arg?: ModelArg<User>) {
+    super(arg);
+  }
 }
 ```
 
 ## Validation Decorators
 
-The library provides a rich set of decorators for defining validation rules on properties.
+Validation decorators are lowercase and declared on properties. Comparison decorators use short aliases: `@eq`, `@diff`, `@lt`, `@lte`, `@gt`, `@gte`.
 
 ```typescript
-import { model, Model, required, email, minLength } from '@decaf-ts/decorator-validation';
+import {
+  model,
+  Model,
+  ModelArg,
+  required,
+  email,
+  minlength,
+  maxlength,
+  pattern,
+} from "@decaf-ts/decorator-validation";
 
 @model()
 class User extends Model {
@@ -31,104 +47,254 @@ class User extends Model {
   @email()
   email!: string;
 
-  @minLength(8)
+  @minlength(8)
+  @maxlength(72)
   password!: string;
+
+  @pattern(/^[a-z0-9-]+$/i)
+  slug!: string;
+
+  constructor(arg?: ModelArg<User>) {
+    super(arg);
+  }
 }
 ```
 
 ## Validating a Model
 
-You can validate a model instance using the `hasErrors()` method.
+Call `hasErrors()` on an instance. It returns `ModelErrorDefinition` when validation fails and `undefined` when the instance is valid.
 
 ```typescript
 const user = new User();
 const errors = user.hasErrors();
 
 if (errors) {
-  console.log('Validation errors:', errors);
+  console.log("Validation errors:", errors);
 }
 ```
 
 ### Ignoring Properties
 
-You can ignore properties during validation by passing their names to `hasErrors()`.
+Pass property names to `hasErrors(...)` to skip them during validation.
 
 ```typescript
 const user = new User();
-// Ignore the 'password' property during validation
-const errors = user.hasErrors('password');
+const errors = user.hasErrors("password");
+```
+
+For asynchronous models, `hasErrors()` returns a `Promise<ModelErrorDefinition | undefined>`:
+
+```typescript
+const asyncErrors = await asyncUser.hasErrors();
 ```
 
 ## Serialization and Hashing
 
-The `Model` class provides methods for serializing and hashing instances.
+`Model` provides `serialize()`, `hash()`, `equals()`, `compare()`, `deserialize()`, and `build()`.
 
 ```typescript
-const user = new User({ name: 'John Doe', email: 'john.doe@example.com' });
+const user = new User({
+  name: "John Doe",
+  email: "john.doe@example.com",
+});
 
 const serializedUser = user.serialize();
 const userHash = user.hash();
+
+const restored = Model.deserialize(serializedUser);
 ```
 
 ## Model Construction
 
-The library provides a flexible system for constructing model instances.
+Use the constructor for typed input, and `Model.build` when rebuilding from plain data. When the input is a plain object, pass the registered model name as the second argument.
 
 ```typescript
-import { Model } from '@decaf-ts/decorator-validation';
+const user1 = new User({ name: "Jane Doe" });
 
-// Create a new instance
-const user1 = new User({ name: 'Jane Doe' });
+const user2 = Model.build(
+  { name: "John Smith", email: "john.smith@example.com" },
+  "User"
+);
 
-// Create an instance from a plain object
-const user2 = Model.build({
-  [Model.ANCHOR]: 'User',
-  name: 'John Smith',
-  email: 'john.smith@example.com'
-});
+// Serialized payloads include ModelKeys.ANCHOR ("__model"), which
+// Model.deserialize uses to rebuild the model by registered name.
+const rebuilt = Model.deserialize(user.serialize());
 ```
+
+## Dynamic Models with `ModelBuilder`
+
+Use `ModelBuilder` when the model definition itself must be generated.
+
+```typescript
+import { ModelBuilder } from "@decaf-ts/decorator-validation";
+
+const builder = ModelBuilder.builder();
+builder.setName("DynamicUser");
+const nameAttr = builder.string("name");
+nameAttr.required();
+nameAttr.minlength(2);
+const ageAttr = builder.number("age");
+ageAttr.required();
+ageAttr.min(10);
+builder.listOf("names").ofPrimitives(String);
+builder
+  .listOf("children")
+  .ofModel()
+  .setName("DynamicChild")
+  .string("nickname")
+  .required();
+
+const DynamicUser = builder.build();
+const instance = new DynamicUser({ name: "Bob", age: 21 });
+```
+
+## Lists and Structured Types
+
+Use `@type(...)` for typed object properties and `@list(Model)` for lists of models. Elements of a `@list(SomeModel)` property must be instances of that `@model()` class (or plain objects that the constructor rebuilds through the model registry).
+
+```typescript
+import { list, model, Model, ModelArg, type } from "@decaf-ts/decorator-validation";
+
+@model()
+class LineItem extends Model {
+  @type(Number)
+  qty!: number;
+
+  constructor(arg?: ModelArg<LineItem>) {
+    super(arg);
+  }
+}
+
+@model()
+class Order extends Model {
+  @list(LineItem)
+  items!: LineItem[];
+
+  constructor(arg?: ModelArg<Order>) {
+    super(arg);
+  }
+}
+
+const order = new Order({ items: [new LineItem({ qty: 2 })] });
+```
+
+Do not model structured list elements as a plain TypeScript interface paired with `@list(Object)`; an interface has no runtime identity, so elements get no model validation, serialization, or registry lookup.
 
 ## Custom Validators
 
-You can create custom validators by extending the `Validator` class and registering them with the `Validation` class.
+Create a `Validator` subclass and register it under a key with `@validator(KEY)`. Implement `hasErrors(value, options)` returning an error message or `undefined`. Then build a decorator with `innerValidationDecorator` and `apply` from `@decaf-ts/decoration`.
 
 ```typescript
-import { Validator, Validation, metadata } from '@decaf-ts/decorator-validation';
+import { apply } from "@decaf-ts/decoration";
+import {
+  innerValidationDecorator,
+  model,
+  Model,
+  ModelArg,
+  type,
+  Validator,
+  validator,
+  ValidatorOptions,
+} from "@decaf-ts/decorator-validation";
 
-// 1. Create a custom validator
-class MyCustomValidator extends Validator {
-  constructor() {
-    super('my-custom-validator', 'Invalid value');
+const GTIN_KEY = "gtin";
+
+@validator(GTIN_KEY)
+class GtinValidator extends Validator {
+  constructor(message: string = "Invalid GTIN") {
+    super(message, "string", "number");
   }
 
-  validate(value: any): boolean {
-    // Custom validation logic
-    return value === 'valid';
+  hasErrors(
+    value: string | number,
+    options?: ValidatorOptions
+  ): string | undefined {
+    const raw = String(value);
+    if (!/^\d{14}$/.test(raw))
+      return this.getMessage(options?.message || this.message);
+    return undefined;
   }
 }
 
-// 2. Register the validator
-Validation.register(new MyCustomValidator());
+const gtin = (message: string = "Invalid GTIN") =>
+  apply(
+    innerValidationDecorator(gtin, GTIN_KEY, {
+      message,
+      async: false,
+    }),
+    type([String, Number])
+  );
 
-// 3. Create a decorator for the validator
-function myCustom() {
-  return metadata(Validation.key('my-custom-validator'), {});
-}
-
-// 4. Use the decorator
 @model()
-class MyModel extends Model {
-  @myCustom()
-  myProp: string;
+class Product extends Model {
+  @gtin()
+  gtinNumber!: string | number;
+
+  constructor(arg?: ModelArg<Product>) {
+    super(arg);
+  }
 }
+
+const product = new Product({ gtinNumber: "123" });
+const errors = product.hasErrors();
+```
+
+If the validator class is not decorated with `@validator(...)`, register it with a definition object:
+
+```typescript
+import { Validation } from "@decaf-ts/decorator-validation";
+
+Validation.register({
+  validator: GtinValidator,
+  validationKey: GTIN_KEY,
+  save: true,
+});
+```
+
+`Validation.register(new GtinValidator())` alone does **not** bind the validator to `GTIN_KEY`; prefer `@validator(KEY)` or the definition-object form above.
+
+## Asynchronous Validation
+
+Mark an async model with `@async()` and extend `AsyncValidator` for async rules. `hasErrors()` then returns a `Promise`.
+
+```typescript
+import { async, AsyncValidator, model, Model, ModelArg } from "@decaf-ts/decorator-validation";
+
+@model()
+@async()
+class AsyncUser extends Model<true> {
+  name!: string;
+
+  constructor(arg?: ModelArg<AsyncUser>) {
+    super(arg);
+  }
+}
+
+const user = new AsyncUser({ name: "Jane" });
+const errors = await user.hasErrors();
 ```
 
 ## Date Operations
 
-The library includes a `DateBuilder` for creating and manipulating dates.
+`DateBuilder` is a fluent builder with static factories such as `DateBuilder.Days(...)`, `DateBuilder.NextDays(...)`, and `DateBuilder.YearsAgo(...)`. Its constructor is private.
 
 ```typescript
-import { DateBuilder } from '@decaf-ts/decorator-validation';
+import { DateBuilder } from "@decaf-ts/decorator-validation";
 
-const date = new DateBuilder().addDays(5).build();
+const inFiveDays = DateBuilder.Days(5).from(new Date());
+const fiveDaysAgo = DateBuilder.Days(5).until(new Date());
+const nextWeek = DateBuilder.NextDays(7);
+const plus = DateBuilder.Years(1).Months(2).Days(3).from(new Date(2020, 0, 1));
 ```
+
+## FAQ / Known Issues
+
+- **`@minLength` / `@maxLength` is not exported**: use lowercase `@minlength` / `@maxlength`. The metadata keys are `ValidationKeys.MIN_LENGTH` and `ValidationKeys.MAX_LENGTH`.
+- **Comparison decorator names**: use `@eq`, `@diff`, `@lt`, `@lte`, `@gt`, `@gte`; `@equals`, `@greaterThan`, `@lessThan`, etc. are not decorator exports. The metadata keys remain `equals`, `different`, `lessThan`, `greaterThan`.
+- **`description` is undefined**: `@description` is exported by `@decaf-ts/decoration`, not this package. Import it from `@decaf-ts/decoration` and read it with `Model.describe(model)` / `Model.describe(model, prop)`.
+- **`Model.ANCHOR` does not exist**: the serializer anchor lives at `ModelKeys.ANCHOR` (`"__model"`). For plain objects, call `Model.build(obj, "RegisteredModelName")`; `Model.build` needs the registered class name because a plain object is not a `Model` instance.
+- **`new User(data)` did not copy properties**: ensure the class is decorated with `@model()` and, in TypeScript, forward the argument with `constructor(arg?: ModelArg<User>) { super(arg); }`. The model constructor runs the global model builder (`Model.fromModel` by default) against the constructor argument.
+- **Custom validator never runs**: registering an instance with `Validation.register(new MyValidator())` has no key to attach to. Decorate the validator class with `@validator(MY_KEY)` or call `Validation.register({ validator: MyValidator, validationKey: MY_KEY, save: true })`.
+- **Async validation returns a Promise**: `hasErrors()` returns `Promise<ModelErrorDefinition | undefined>` for models marked `@async()` (type them as `Model<true>` for compile-time accuracy). Await it or pass `async` explicitly to `validate(model, true)`.
+- **`@list(Object)` leaves elements unvalidated**: declare a `@model()` element class and use `@list(ElementModel)` for structured lists; pass actual model instances or data the model builder can rebuild.
+- **`@date` accepts strings, numbers, and `Date`**: strings are converted with `new Date(value)`; invalid dates such as `"2023-02-31"` fail validation. Use the format argument to control how dates serialize.
