@@ -22,6 +22,31 @@ class User extends Model {
 }
 ```
 
+### Static Members on Models
+
+`@model()` copies the original class's own static members (and those inherited along its constructor-prototype chain) onto the decorated constructor, so static fields, methods, getters/setters, and symbols remain available on the exported class.
+
+```typescript
+@model()
+class Account extends Model {
+  static currency = "USD";
+  static count = 0;
+
+  static nextName() {
+    return `account-${++Account.count}`;
+  }
+
+  constructor(arg?: ModelArg<Account>) {
+    super(arg);
+  }
+}
+
+Account.currency; // "USD"
+Account.nextName(); // "account-1"
+```
+
+Inside a copied static method `this` refers to the decorated wrapper constructor, not the original class. Reference the declaring class explicitly (as `Account.count` above) when a static method reads or writes private static fields (`#field`), because the wrapper does not share the original class's private brand.
+
 ## Validation Decorators
 
 Validation decorators are lowercase and declared on properties. Comparison decorators use short aliases: `@eq`, `@diff`, `@lt`, `@lte`, `@gt`, `@gte`.

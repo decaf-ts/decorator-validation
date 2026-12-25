@@ -11,7 +11,9 @@ Decorator Validation is a TypeScript library that centers on two complementary p
 
 ## 2. A model system tailored for validation, building, hashing, and serialization
 
-- Models are ordinary classes marked with `@model()` (`src/model/decorators.ts`). The decorator replaces the constructor, runs the global model builder (`Model.getBuilder()`, defaulting to `ModelRegistryManager.fromModel`), registers the class in the model registry, and tags reflection metadata for identification.
+- Models are ordinary classes marked with `@model()` (`src/model/decorators.ts`). The decorator replaces the constructor, keeps the original prototype for `instanceof`, copies static members from the original class and its constructor-prototype chain onto the wrapper constructor (via `inheritConstructorStatics` from `@decaf-ts/decoration`) without linking the wrapper's constructor prototype chain, redefines `name` as a non-writable/configurable property, runs the global model builder (`Model.getBuilder()`, defaulting to `ModelRegistryManager.fromModel`), registers the class in the model registry, and tags reflection metadata for identification.
+  - Static fields, methods, getters/setters, symbols, and non-enumerable statics declared on the model (or its base classes) remain available on the decorated class.
+  - `this` in a copied static method is the decorated wrapper constructor, so static reads/writes act on the exported class. Static methods that access private static fields (`#field`) must reference the declaring class explicitly because the wrapper has no private brand.
 - Additional class-level decorators configure algorithms:
   - `@hashedBy(algorithm, ...args)` to define the model hashing implementation.
   - `@serializedBy(serializer, ...args)` to define the serialization strategy.

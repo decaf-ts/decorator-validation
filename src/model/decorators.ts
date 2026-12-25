@@ -1,14 +1,24 @@
 import { bindModelPrototype, construct } from "./construction";
 import { ModelKeys } from "../utils/constants";
 import { Model } from "./Model";
-import { Decoration, metadata } from "@decaf-ts/decoration";
+import {
+  Decoration,
+  inheritConstructorStatics,
+  metadata,
+} from "@decaf-ts/decoration";
 
 /**
  * @description Base decorator for model classes.
- * @summary This decorator wraps the original constructor to bind the Model prototype, run a builder function, and register the model.
+ * @summary This decorator wraps the original constructor to bind the Model prototype, run a builder function, and register the model. The wrapper keeps `original.prototype` for `instanceof`, copies `original`'s static members along its constructor-prototype chain onto the wrapper as own statics via {@link inheritConstructorStatics} without linking the wrapper's constructor prototype chain, and redefines `name` with a non-writable, configurable descriptor matching the original class name.
+ *
+ * Static preservation notes:
+ * - The wrapper `name` descriptor is `configurable: true` so subsequent metadata writes can redefine it without throwing.
+ * - Copied static methods are the same function objects, so `this` at call time is the wrapper constructor, not the original class. Static reads and writes target the wrapper's copied own statics and are visible through the exported decorated model.
+ * - Private static fields still require referencing the declaring class explicitly, because the wrapper lacks the original class's private brand and `this.#privateStatic` throws.
  * @param {any} original The original constructor of the class.
- * @return {any} The new constructor with added model functionality.
+ * @returns {any} The new constructor with added model functionality and inherited statics.
  * @function modelBaseDecorator
+ * @category Class Decorators
  * @memberOf module:decorator-validation
  */
 export function modelBaseDecorator(original: any) {
@@ -41,13 +51,13 @@ export function modelBaseDecorator(original: any) {
   newConstructor.prototype = original.prototype;
 
   // inherit static methods/properties from the original class
-  Object.setPrototypeOf(newConstructor, original);
+  inheritConstructorStatics(newConstructor, original);
 
   // Sets the proper constructor name for type verification
   Object.defineProperty(newConstructor, "name", {
     writable: false,
     enumerable: true,
-    configurable: false,
+    configurable: true,
     value: original.prototype.constructor.name,
   });
 
