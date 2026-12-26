@@ -1,5 +1,13 @@
-import { Constructor, Metadata } from "@decaf-ts/decoration";
+import { Constructor } from "@decaf-ts/decoration";
 import { ModelBuilderFunction, ModelConstructor } from "./types";
+import {
+  allowedTypes,
+  getAttributes,
+  isModel,
+  isPropertyModel,
+  modelName,
+  validationFor,
+} from "../introspection";
 
 import { type Model } from "./Model";
 import { BuilderRegistry } from "../utils/registry";
@@ -77,7 +85,7 @@ export class ModelRegistryManager<M extends Model<true | false>>
   private readonly testFunction: (obj: object) => boolean;
 
   constructor(
-    testFunction: (obj: Record<string, any>) => boolean = Metadata.isModel
+    testFunction: (obj: Record<string, any>) => boolean = isModel
   ) {
     this.testFunction = testFunction;
   }
@@ -124,7 +132,7 @@ export class ModelRegistryManager<M extends Model<true | false>>
   build(obj: Record<string, any> = {}, clazz?: string): M {
     if (!clazz && !this.testFunction(obj))
       throw new Error("Provided obj is not a Model object");
-    const name = clazz || Metadata.modelName(obj.constructor as any);
+    const name = clazz || modelName(obj.constructor as any);
     if (!(name in this.cache))
       throw new Error(
         `Provided class ${name} is not a registered Model object`
@@ -199,7 +207,7 @@ export class ModelRegistryManager<M extends Model<true | false>>
     if (!obj) obj = {};
 
     let decorators: DecoratorMetadata[];
-    const props = Metadata.getAttributes(self);
+    const props = getAttributes(self);
 
     const proto = Object.getPrototypeOf(self);
     let descriptor: PropertyDescriptor | undefined;
@@ -226,7 +234,7 @@ export class ModelRegistryManager<M extends Model<true | false>>
 
       if (typeof (self as any)[prop] !== "object") continue;
 
-      const propM = Metadata.isPropertyModel(self, prop);
+      const propM = isPropertyModel(self, prop);
       if (propM) {
         try {
           (self as Record<string, any>)[prop] =
@@ -240,7 +248,7 @@ export class ModelRegistryManager<M extends Model<true | false>>
         continue;
       }
 
-      const validation: any = Metadata.validationFor(
+      const validation: any = validationFor(
         self.constructor as Constructor,
         prop
       );
@@ -283,7 +291,7 @@ export class ModelRegistryManager<M extends Model<true | false>>
         continue;
       }
 
-      decorators = Metadata.allowedTypes(self.constructor as any, prop);
+      decorators = allowedTypes(self.constructor as any, prop);
 
       if (!decorators || !decorators.length)
         throw new Error(`failed to find decorators for property ${prop}`);

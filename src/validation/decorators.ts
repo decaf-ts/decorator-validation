@@ -34,6 +34,7 @@ import {
   propMetadata,
 } from "@decaf-ts/decoration";
 import { ASYNC_META_KEY } from "../constants";
+import { installDecoratorValidation } from "../extensions";
 
 /**
  * @description Combined property decorator factory for metadata and attribute marking
@@ -52,6 +53,7 @@ export function validationMetadata<V>(decorator: any, key: string, value: V) {
 }
 
 export function innerValidationDecorator(dec: any, key: string, meta: any) {
+  installDecoratorValidation();
   Validation.registerDecorator(key, dec);
   return function innerValidationDecorator(obj: any, prop: any) {
     return validationMetadata(

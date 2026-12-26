@@ -40,7 +40,7 @@ A TypeScript decorator-driven validation and model framework. It lets you:
 
 Documentation available [here](https://decaf-ts.github.io/decorator-validation/)
 
-Minimal size: 137.6 KB kb gzipped
+Minimal size: ##PACKAGE_SIZE## kb gzipped
 
 
 # Decorator Validation – Detailed Description
@@ -100,6 +100,42 @@ Decorator Validation is a TypeScript library that centers on two complementary p
 This guide provides examples of the main features of `@decaf-ts/decorator-validation`.
 
 > Decorator examples require TypeScript `experimentalDecorators` and `emitDecoratorMetadata`, plus `import "reflect-metadata";` in your entry point.
+
+## Runtime installation and introspection
+
+Importing `@decaf-ts/decorator-validation` no longer registers the library
+version or installs `Metadata.*` static helpers as a side effect. The package
+exposes idempotent facades and free introspection functions:
+
+```typescript
+import {
+  installDecoratorValidation,
+  uninstallDecoratorValidation,
+  validationFor,
+  validatableProperties,
+  modelName,
+  allowedTypes,
+  getPropDesignTypes,
+  isModel,
+  isPropertyModel,
+  getAttributes,
+} from "@decaf-ts/decorator-validation";
+
+installDecoratorValidation(); // registers the extension pack and version
+const validation = validationFor(User);
+
+uninstallDecoratorValidation(); // dispose in teardown
+```
+
+`@model` and validation decorator factories call
+`installDecoratorValidation()` automatically before writing metadata, so
+decorator-only code keeps working. Call `installDecoratorValidation()` once at
+bootstrap (or use the free functions above) when you read metadata before any
+decorator runs. `package.json#sideEffects` still lists the barrel and
+validation entries because they register validator classes on load. The
+cross-package contract and consumer migration steps are recorded in the
+workspace-root migration notes
+(`workdocs/migrations/SAA-5410-explicit-install-facades.md`).
 
 ## Creating a Model
 

@@ -12,8 +12,15 @@ import { PathProxyEngine } from "../utils/PathProxy";
 import { ASYNC_META_KEY, VALIDATION_PARENT_KEY } from "../constants";
 import { ConditionalAsync } from "../types";
 import { toConditionalPromise } from "./utils";
-import { Constructor, Metadata } from "@decaf-ts/decoration";
+import { Constructor } from "@decaf-ts/decoration";
 import { ModelRegistryManager } from "./ModelRegistry";
+import {
+  getPropDesignTypes,
+  isModel,
+  isPropertyModel,
+  validatableProperties,
+  validationFor,
+} from "../introspection";
 
 /**
  * Safely sets temporary metadata on an object
@@ -241,7 +248,7 @@ export function validateDecorators<
           }
 
           // if (Model.isModel(v) && !reserved.includes(v) {
-          if (Metadata.isModel(childValue)) {
+          if (isModel(childValue)) {
             const nestedPropsToIgnore = getChildNestedPropsToIgnore(
               prop,
               ...propsToIgnore
@@ -354,7 +361,7 @@ export function validate<
 ): ConditionalAsync<Async, ModelErrorDefinition | undefined> {
   // throw new Error("validate is not implemented");
 
-  const decoratedProperties = Metadata.validatableProperties(
+  const decoratedProperties = validatableProperties(
     model.constructor as any,
     ...propsToIgnore
   );
@@ -367,9 +374,9 @@ export function validate<
     const propValue = (model as any)[prop];
 
     const decorators =
-      Metadata.validationFor(model.constructor as Constructor, prop) || {};
+      validationFor(model.constructor as Constructor, prop) || {};
 
-    const { designTypes } = Metadata.getPropDesignTypes(
+    const { designTypes } = getPropDesignTypes(
       model.constructor as any,
       prop
     );
@@ -414,7 +421,7 @@ export function validate<
 
     // Check for nested properties.
     // To prevent unnecessary processing, "propValue" must be defined
-    const isConstr = Metadata.isPropertyModel(model, propKey);
+    const isConstr = isPropertyModel(model, propKey);
     const hasPropValue = propValue !== null && propValue !== undefined;
     if (isConstr && hasPropValue) {
       // If property comes from a relation and has populate flag set to false, this will have the value of the id of that relation, instead of a model.

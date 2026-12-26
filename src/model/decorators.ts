@@ -6,6 +6,7 @@ import {
   inheritConstructorStatics,
   metadata,
 } from "@decaf-ts/decoration";
+import { installDecoratorValidation } from "../extensions";
 
 /**
  * @description Base decorator for model classes.
@@ -22,6 +23,7 @@ import {
  * @memberOf module:decorator-validation
  */
 export function modelBaseDecorator(original: any) {
+  installDecoratorValidation();
   // the new constructor behaviour
   const newConstructor: any = function (...args: any[]) {
     const instance: ReturnType<typeof original> = construct(original, ...args);

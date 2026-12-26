@@ -108,11 +108,7 @@
     "./lib/esm/validation/Validators/index.js",
     "./lib/cjs/validation/Validators/index.cjs",
     "./lib/esm/validation/**/*.js",
-    "./lib/cjs/validation/**/*.cjs",
-    "./lib/esm/overrides/index.js",
-    "./lib/esm/overrides/overrides.js",
-    "./lib/cjs/overrides/index.cjs",
-    "./lib/cjs/overrides/overrides.cjs"
+    "./lib/cjs/validation/**/*.cjs"
   ],
   "overrides": {
     "open": "^11.0.4",
