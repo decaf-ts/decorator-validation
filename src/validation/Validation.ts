@@ -2,8 +2,7 @@ import { Validator } from "./Validators/Validator";
 import { IValidatorRegistry, ValidatorDefinition } from "./types";
 import { ValidatorRegistry } from "./Validators/ValidatorRegistry";
 import { ValidationKeys } from "./Validators/constants";
-import { ModelKeys } from "../utils/constants";
-import { Metadata } from "@decaf-ts/decoration";
+import { DecoratorCategories, Metadata } from "@decaf-ts/decoration";
 
 /**
  * @summary Static class acting as a namespace for the Validation
@@ -86,28 +85,46 @@ export class Validation {
     return this.getRegistry().getKeys();
   }
 
+  /**
+   * @description Registers a validation decorator factory for a validation key
+   * @summary Stores the decorator factory in the shared `Metadata`
+   * `DecoratorCategories.DECORATORS` category under the key's
+   * `ValidationKeys.REFLECT` path. Existing registrations for the same key are
+   * preserved.
+   * @param {string} key - The validation key the decorator writes metadata for
+   * @param {function(...any): PropertyDecorator} decorator - The decorator factory to register
+   * @return {void} Returns nothing
+   * @function registerDecorator
+   * @memberOf module:decorator-validation
+   */
   static registerDecorator(
     key: string,
     decorator: (...args: any[]) => PropertyDecorator
   ) {
-    const meta = Metadata["innerGet"](
-      Symbol.for(ModelKeys.DECORATORS),
-      Metadata.key(ValidationKeys.REFLECT, key)
-    ) as Record<string, PropertyDecorator> | undefined;
-    if (meta?.[key]) return;
-    Metadata.set(
-      ModelKeys.DECORATORS,
-      Metadata.key(ValidationKeys.REFLECT, key),
-      decorator
-    );
+    const path = Metadata.key(ValidationKeys.REFLECT, key);
+    if (Metadata.decorators(DecoratorCategories.DECORATORS, path)) return;
+    Metadata.registerDecorator(DecoratorCategories.DECORATORS, path, decorator);
   }
 
+  /**
+   * @description Resolves a validation decorator factory from its validation key
+   * @summary Reads the decorator registered in the shared `Metadata`
+   * `DecoratorCategories.DECORATORS` category under the key's
+   * `ValidationKeys.REFLECT` path.
+   * @param {string} key - The validation key whose decorator is requested
+   * @return {function(...any): PropertyDecorator} The registered decorator factory
+   * @throws {Error} If no decorator is registered under the key
+   * @function decoratorFromKey
+   * @memberOf module:decorator-validation
+   */
   static decoratorFromKey(key: string) {
     try {
-      return Metadata["innerGet"](
-        Symbol.for(ModelKeys.DECORATORS),
+      const decorator = Metadata.decorators(
+        DecoratorCategories.DECORATORS,
         Metadata.key(ValidationKeys.REFLECT, key)
       );
+      if (decorator) return decorator;
+      throw new Error("not found");
     } catch (e: unknown) {
       throw new Error(`No decorator registered under ${key}: ${e}`, { cause: e });
     }

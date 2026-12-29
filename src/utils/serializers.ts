@@ -1,7 +1,6 @@
 import { Serializer } from "./types";
-import { Constructor } from "@decaf-ts/decoration";
+import { Constructor, Metadata } from "@decaf-ts/decoration";
 import { Model } from "../model/Model";
-import { modelName } from "../introspection";
 import { ModelKeys } from "./constants";
 import { Serialization } from "./serialization";
 
@@ -35,7 +34,7 @@ export class JSONSerializer<T extends Model<boolean>> implements Serializer<T> {
     const toSerialize: Record<string, any> = Object.assign({}, model);
     let metadata;
     try {
-      metadata = modelName(model.constructor as Constructor);
+      metadata = Metadata.modelName(model.constructor as Constructor);
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error: unknown) {
       metadata = undefined;

@@ -4,41 +4,41 @@ This guide provides examples of the main features of `@decaf-ts/decorator-valida
 
 > Decorator examples require TypeScript `experimentalDecorators` and `emitDecoratorMetadata`, plus `import "reflect-metadata";` in your entry point.
 
-## Runtime installation and introspection
+## Runtime behavior and metadata access
 
-Importing `@decaf-ts/decorator-validation` no longer registers the library
-version or installs `Metadata.*` static helpers as a side effect. The package
-exposes idempotent facades and free introspection functions:
+Importing `@decaf-ts/decorator-validation` has deliberate, declared side
+effects: it installs the `Metadata.*` validation statics through
+`src/overrides/overrides.ts`, registers the validation decorator category, and
+registers the package version with `Metadata.registerLibrary(PACKAGE_NAME,
+VERSION)`. There is no explicit install or uninstall step:
 
 ```typescript
-import {
-  installDecoratorValidation,
-  uninstallDecoratorValidation,
-  validationFor,
-  validatableProperties,
-  modelName,
-  allowedTypes,
-  getPropDesignTypes,
-  isModel,
-  isPropertyModel,
-  getAttributes,
-} from "@decaf-ts/decorator-validation";
+import { Metadata, Model } from "@decaf-ts/decorator-validation";
 
-installDecoratorValidation(); // registers the extension pack and version
-const validation = validationFor(User);
-
-uninstallDecoratorValidation(); // dispose in teardown
+// Installed on import; no installDecoratorValidation() call is needed.
+const validation = Metadata.validationFor(User);
+const properties = Metadata.validatableProperties(User);
+const name = Metadata.modelName(User);
+const types = Metadata.allowedTypes(User, "email");
+const { designTypes } = Metadata.getPropDesignTypes(User, "email");
+const isUserModel = Metadata.isModel(User);
+const isAddressModel = Metadata.isPropertyModel(user, "address");
+const attributes = Metadata.getAttributes(User); // also Model.getAttributes(User)
 ```
 
-`@model` and validation decorator factories call
-`installDecoratorValidation()` automatically before writing metadata, so
-decorator-only code keeps working. Call `installDecoratorValidation()` once at
-bootstrap (or use the free functions above) when you read metadata before any
-decorator runs. `package.json#sideEffects` still lists the barrel and
-validation entries because they register validator classes on load. The
-cross-package contract and consumer migration steps are recorded in the
-workspace-root migration notes
-(`workdocs/migrations/SAA-5410-explicit-install-facades.md`).
+`Model.getAttributes`, `Model.isModel`, and `Model.isPropertyModel` delegate to
+the corresponding `Metadata` statics. Validation decorators register their
+factories through `Metadata.registerDecorator(DecoratorCategories.DECORATORS,
+...)`, and `ModelBuilder`/`AttributeBuilder` load extra fluent helpers from the
+`Metadata` `MODEL_BUILDER`/`ATTRIBUTE_BUILDER` categories (for example the
+db-decorators helpers such as `generated`, `hash`, and `composed`).
+
+`package.json#sideEffects` truthfully lists the root barrel, override, and
+validation modules that perform import-time registration. The earlier SAA-5410
+explicit-install design (`installDecoratorValidation()` /
+`uninstallDecoratorValidation()`, `src/introspection.ts`, and
+`src/extensions.ts`) was rejected and reverted, so consumers use the
+`Metadata`/`Model` statics directly instead of calling an installer.
 
 ## Creating a Model
 

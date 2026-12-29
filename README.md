@@ -40,7 +40,7 @@ A TypeScript decorator-driven validation and model framework. It lets you:
 
 Documentation available [here](https://decaf-ts.github.io/decorator-validation/)
 
-Minimal size: ##PACKAGE_SIZE## kb gzipped
+Minimal size: 150.7 KB kb gzipped
 
 
 # Decorator Validation – Detailed Description
@@ -52,7 +52,7 @@ Decorator Validation is a TypeScript library that centers on two complementary p
 - Property decorators: `@required`, `@min`, `@max`, `@step`, `@minlength`, `@maxlength`, `@pattern`, `@email`, `@url`, `@type`, `@date`, `@password`, `@list`, `@set`, `@option`, `@eq`, `@diff`, `@lt`, `@lte`, `@gt`, `@gte`, plus the `@async()` class flag for asynchronous validation.
 - Decorator names are lowercase (for example `@minlength`, not `@minLength`). Comparison decorators are short aliases; the underlying metadata keys are still `ValidationKeys.EQUALS`, `ValidationKeys.DIFFERENT`, `ValidationKeys.LESS_THAN`, `ValidationKeys.GREATER_THAN`, etc.
 - Each decorator writes strongly-typed metadata using `reflect-metadata` and the shared `ValidationKeys.REFLECT` keying convention, so validators can later interpret the rules consistently.
-- Decorator factories live in `src/validation/decorators.ts` and are backed by concrete `Validator` classes in `src/validation/Validators/*` that implement the actual validation logic. The `@validator(...)` class decorator in `src/validation/Validators/decorators.ts` registers a validator class under one or more keys.
+- Decorator factories live in `src/validation/decorators/` (split into `base`, `required`, `range`, `string`, `types`, `comparison` with an `index` barrel) and are backed by concrete `Validator` classes in `src/validation/Validators/*` that implement the actual validation logic. The `@validator(...)` class decorator in `src/validation/Validators/decorators.ts` registers a validator class under one or more keys.
 
 ## 2. A model system tailored for validation, building, hashing, and serialization
 
@@ -65,7 +65,7 @@ Decorator Validation is a TypeScript library that centers on two complementary p
   - `@description(text)` is provided by `@decaf-ts/decoration`; read it with `Model.describe(model)` or `Model.describe(model, prop)`.
 - The `Model` class (`src/model/Model.ts`) provides:
   - A `ModelRegistryManager` for registering and retrieving model constructors by name, enabling rebuild/deserialize flows.
-  - Validation integration (`src/model/validation.ts`) that runs the registered validators against metadata collected by decorators.
+  - Validation integration (`src/model/validation/`: `plan`, `rules`, `nested`, `validate`, `index`) that runs the registered validators against metadata collected by decorators.
   - Utility methods and metadata helpers to identify models, fetch metadata, compare instances, build instances from plain data, and orchestrate hashing/serialization strategies.
 
 ## Core runtime architecture
@@ -77,9 +77,62 @@ Decorator Validation is a TypeScript library that centers on two complementary p
   - `BaseValidator.ts` defines common behaviors; concrete validators (`RequiredValidator`, `MinValidator`, `PatternValidator`, etc.) implement `hasErrors`.
   - `ValidatorRegistry.ts` stores validator instances keyed by `ValidationKeys` constants.
   - `constants.ts` defines `DEFAULT_ERROR_MESSAGES`, `DEFAULT_PATTERNS`, `ValidationKeys`, and `ComparisonValidationKeys`.
-  - `decorators.ts` in `src/validation/` contains decorator sugar for directly registering standard validators and building metadata using `@decaf-ts/decoration` utilities.
+  - `decorators/` in `src/validation/` contains decorator sugar for directly registering standard validators and building metadata using `@decaf-ts/decoration` utilities (split into `base`, `required`, `range`, `string`, `types`, `comparison` with an `index` barrel).
 - **Utilities (`src/utils/*`)**:
   - Dates (`DateBuilder` and date formatting), equality, hashing, serialization/serializers, strings, types, registry, and a `PathProxy` to traverse nested properties and apply metadata.
+
+## Import-time runtime behavior
+
+- Importing the package entry point (`src/index.ts`) installs the validation
+  statics on the shared `Metadata` namespace through `src/overrides/overrides.ts`:
+  `validationFor`, `validatableProperties`, `modelName`, `allowedTypes`,
+  `getPropDesignTypes`, `isModel`, `isPropertyModel`, and `getAttributes`.
+- `Model.getAttributes`, `Model.isModel`, and `Model.isPropertyModel` delegate
+  to those `Metadata` statics.
+- The entry point also calls `Metadata.registerLibrary(PACKAGE_NAME, VERSION)` on
+  import, so `@decaf-ts/decorator-validation` appears in `Metadata.libraries()`.
+- Validation decorators register their factories with
+  `Metadata.registerDecorator(DecoratorCategories.DECORATORS, ...)`.
+- `ModelBuilder` and `AttributeBuilder` load additional fluent helpers from the
+  `Metadata` `MODEL_BUILDER` and `ATTRIBUTE_BUILDER` decorator categories at
+  construction time, which is how packages such as `@decaf-ts/db-decorators`
+  add `generated`, `hash`, `composed`, `composedFromKeys`, `version`, and
+  `transient` to the builder.
+- `package.json#sideEffects` truthfully lists the root barrel, override, and
+  validation modules that perform this load-time registration.
+- The SAA-5410 explicit-install architecture (install/uninstall facades,
+  `installDecoratorValidation`/`uninstallDecoratorValidation`, and the removed
+  `src/introspection.ts` and `src/extensions.ts` helpers) was rejected and
+  reverted; the import-time static APIs are the supported contract.
+
+## Module structure
+
+The restored public root runtime export surface is unchanged from the pre-SAA-5410 baseline (131 root exports; the rejected SAA-5410 HEAD surface of 142 additionally exposed 8 free introspection helpers and 3 extension exports, all removed in the revert). Three previously monolithic source files were split into focused module folders with index barrels:
+
+- **`src/validation/decorators/`** — validation decorator factories:
+  - `base.ts` — shared metadata/validation decorator helpers (`validationMetadata`, `innerValidationDecorator`, `@async`)
+  - `required.ts` — `@required`
+  - `range.ts` — `@min`, `@max`, `@step`
+  - `string.ts` — `@minlength`, `@maxlength`, `@pattern`, `@email`, `@url`, `@password`
+  - `types.ts` — `@type`, `@date`, `@list`, `@set`, `@option`, plus `TypeConstructor`, `TypeMetadata`, `DateMetadata`, `ListMetadata`
+  - `comparison.ts` — `@eq`, `@diff`, `@lt`, `@lte`, `@gt`, `@gte`
+  - `index.ts` — barrel re-exporting the decorator factories
+- **`src/model/Builder/`** — dynamic `ModelBuilder` implementation:
+  - `helpers.ts` — buildable-model and metadata payload helpers (`BuildableModel`, `isMetadataPayload`, `asMeta`, `resolveMessage`, `patternFromString`, `resolveComparison`)
+  - `types.ts` — `DecorateOption`
+  - `BaseAttributeBuilder.ts` — shared attribute-builder base
+  - `ValueAttributeBuilder.ts` — value/property validators on attributes
+  - `ComparisonAttributeBuilder.ts` — comparison attribute validators
+  - `AttributeBuilder.ts` — concrete attribute builder facade
+  - `ListAttributeBuilder.ts` — list/set element builders (`ofPrimitives`, `ofModel`)
+  - `ModelBuilder.ts` — the `ModelBuilder` class
+  - `index.ts` — public barrel (`ModelBuilder`, `AttributeBuilder`, `DecorateOption`)
+- **`src/model/validation/`** — model validation engine:
+  - `plan.ts` — compiled validation plan types and `getValidationPlan`
+  - `rules.ts` — rule and decorator execution (`validateRules`, `validateDecorator`, `validateDecorators`)
+  - `nested.ts` — nested-model validation (`getNestedValidationErrors`, `validateChildValue`, `getChildNestedPropsToIgnore`)
+  - `validate.ts` — model-level `validate`
+  - `index.ts` — barrel re-exporting validation integration functions and compiled-plan types
 
 ## Intent of the library
 
@@ -101,41 +154,41 @@ This guide provides examples of the main features of `@decaf-ts/decorator-valida
 
 > Decorator examples require TypeScript `experimentalDecorators` and `emitDecoratorMetadata`, plus `import "reflect-metadata";` in your entry point.
 
-## Runtime installation and introspection
+## Runtime behavior and metadata access
 
-Importing `@decaf-ts/decorator-validation` no longer registers the library
-version or installs `Metadata.*` static helpers as a side effect. The package
-exposes idempotent facades and free introspection functions:
+Importing `@decaf-ts/decorator-validation` has deliberate, declared side
+effects: it installs the `Metadata.*` validation statics through
+`src/overrides/overrides.ts`, registers the validation decorator category, and
+registers the package version with `Metadata.registerLibrary(PACKAGE_NAME,
+VERSION)`. There is no explicit install or uninstall step:
 
 ```typescript
-import {
-  installDecoratorValidation,
-  uninstallDecoratorValidation,
-  validationFor,
-  validatableProperties,
-  modelName,
-  allowedTypes,
-  getPropDesignTypes,
-  isModel,
-  isPropertyModel,
-  getAttributes,
-} from "@decaf-ts/decorator-validation";
+import { Metadata, Model } from "@decaf-ts/decorator-validation";
 
-installDecoratorValidation(); // registers the extension pack and version
-const validation = validationFor(User);
-
-uninstallDecoratorValidation(); // dispose in teardown
+// Installed on import; no installDecoratorValidation() call is needed.
+const validation = Metadata.validationFor(User);
+const properties = Metadata.validatableProperties(User);
+const name = Metadata.modelName(User);
+const types = Metadata.allowedTypes(User, "email");
+const { designTypes } = Metadata.getPropDesignTypes(User, "email");
+const isUserModel = Metadata.isModel(User);
+const isAddressModel = Metadata.isPropertyModel(user, "address");
+const attributes = Metadata.getAttributes(User); // also Model.getAttributes(User)
 ```
 
-`@model` and validation decorator factories call
-`installDecoratorValidation()` automatically before writing metadata, so
-decorator-only code keeps working. Call `installDecoratorValidation()` once at
-bootstrap (or use the free functions above) when you read metadata before any
-decorator runs. `package.json#sideEffects` still lists the barrel and
-validation entries because they register validator classes on load. The
-cross-package contract and consumer migration steps are recorded in the
-workspace-root migration notes
-(`workdocs/migrations/SAA-5410-explicit-install-facades.md`).
+`Model.getAttributes`, `Model.isModel`, and `Model.isPropertyModel` delegate to
+the corresponding `Metadata` statics. Validation decorators register their
+factories through `Metadata.registerDecorator(DecoratorCategories.DECORATORS,
+...)`, and `ModelBuilder`/`AttributeBuilder` load extra fluent helpers from the
+`Metadata` `MODEL_BUILDER`/`ATTRIBUTE_BUILDER` categories (for example the
+db-decorators helpers such as `generated`, `hash`, and `composed`).
+
+`package.json#sideEffects` truthfully lists the root barrel, override, and
+validation modules that perform import-time registration. The earlier SAA-5410
+explicit-install design (`installDecoratorValidation()` /
+`uninstallDecoratorValidation()`, `src/introspection.ts`, and
+`src/extensions.ts`) was rejected and reverted, so consumers use the
+`Metadata`/`Model` statics directly instead of calling an installer.
 
 ## Creating a Model
 

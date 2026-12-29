@@ -17,7 +17,6 @@ import { ModelKeys } from "../utils/constants";
 import { ConditionalAsync } from "../types";
 import { ASYNC_META_KEY } from "../constants";
 import { Metadata, Constructor } from "@decaf-ts/decoration";
-import { getAttributes, isModel, isPropertyModel } from "../introspection";
 import { isEqual } from "../utils/equality";
 import { ModelRegistryManager } from "./ModelRegistry";
 
@@ -376,7 +375,7 @@ export abstract class Model<Async extends boolean = false>
    * @return {string[]} - Array of attribute names defined in the model
    */
   static getAttributes<V extends Model>(model: Constructor<V> | V): string[] {
-    return getAttributes(model);
+    return Metadata.getAttributes(model);
   }
 
   /**
@@ -481,7 +480,7 @@ export abstract class Model<Async extends boolean = false>
    * ```
    */
   static isModel(target: Record<string, any>) {
-    return isModel(target);
+    return Metadata.isModel(target);
   }
 
   /**
@@ -499,7 +498,7 @@ export abstract class Model<Async extends boolean = false>
     target: M,
     attribute: string
   ): boolean | string | undefined {
-    return isPropertyModel(target, attribute);
+    return Metadata.isPropertyModel(target, attribute);
   }
 
   static describe<M extends Model>(model: Constructor<M>, key?: keyof M) {
