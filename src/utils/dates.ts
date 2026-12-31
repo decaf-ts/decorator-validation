@@ -236,9 +236,10 @@ export function bindDateToString(date: Date | undefined, format: string) {
  * @description Safely checks if a value is a valid Date object
  * @summary A utility function that determines if a value is a valid Date object.
  * This function is more reliable than using instanceof Date as it also checks
- * that the date is not NaN, which can happen with invalid date strings.
+ * that the date's time value is not NaN, which rejects Invalid Date instances
+ * such as the one produced by `new Date("not-a-date")`.
  * @param {any} date The value to check
- * @return {boolean} True if the value is a valid Date object, false otherwise
+ * @return {boolean} Truthy if the value is a valid Date object, falsy otherwise
  * @function isValidDate
  * @memberOf module:decorator-validation
  * @category Validation
@@ -247,7 +248,7 @@ export function isValidDate(date: any): boolean {
   return (
     date &&
     Object.prototype.toString.call(date) === "[object Date]" &&
-    !Number.isNaN(date)
+    !Number.isNaN(date.getTime())
   );
 }
 

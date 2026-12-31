@@ -9,6 +9,7 @@ import {
   bindDateToString,
   parseDate,
   formatDate,
+  isValidDate,
   twoDigitPad,
   required,
 } from "../../src";
@@ -87,6 +88,25 @@ describe("Date Integration", function () {
       const output = formatDate(date, format);
       expect(boundDate?.toISOString()).toEqual(output);
       expect(boundDate?.toString()).toEqual(output);
+    });
+
+    describe("isValidDate", () => {
+      it("rejects an Invalid Date", () => {
+        expect(isValidDate(new Date("not-a-date"))).toBe(false);
+      });
+
+      it("accepts a valid Date", () => {
+        expect(isValidDate(new Date("2026-01-15"))).toBe(true);
+      });
+
+      it("rejects non-Date inputs", () => {
+        expect(isValidDate("2026-01-15")).toBe(false);
+        expect(isValidDate(0)).toBeFalsy();
+        expect(isValidDate({})).toBe(false);
+        expect(isValidDate(true)).toBe(false);
+        expect(isValidDate(null)).toBeFalsy();
+        expect(isValidDate(undefined)).toBeFalsy();
+      });
     });
 
     describe("Date Parsing to Format", () => {
